@@ -1,0 +1,9 @@
+dist/
+__pycache__/
+*.pyc
+.env
+*.key
+*.sqlite*
+*.state
+*.pem
+*.log
