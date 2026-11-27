@@ -2,6 +2,15 @@ name: Publish release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag matching VERSION in install.sh'
+        required: true
+        default: 'v0.1.0'
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -11,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify tag and source version
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           version=$(sed -n 's/^VERSION=//p' install.sh)
           test "$RELEASE_TAG" = "v$version"
@@ -27,7 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           printf 'Install on an OpenWrt router as root:\n\n```sh\nwget -O /tmp/asagan-bootstrap.sh https://raw.githubusercontent.com/%s/%s/bootstrap.sh && ASAGAN_REPO=%s sh /tmp/asagan-bootstrap.sh --name router-03\n```\n\nRequires firewall4. Confirm the printed registration URL in your Headscale admin panel.\n' "$REPOSITORY" "$RELEASE_TAG" "$REPOSITORY" > /tmp/release-notes.md
-          gh release create "$RELEASE_TAG" dist/* --title "Asagan Connect $RELEASE_TAG" --notes-file /tmp/release-notes.md
+          gh release create "$RELEASE_TAG" dist/* --target "$GITHUB_SHA" --title "Asagan Connect $RELEASE_TAG" --notes-file /tmp/release-notes.md
