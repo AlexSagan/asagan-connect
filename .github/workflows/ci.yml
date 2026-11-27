@@ -1,0 +1,20 @@
+name: Installer checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y busybox-static shellcheck
+      - name: Shell syntax and lint
+        run: |
+          busybox sh -n install.sh
+          busybox sh -n bootstrap.sh
+          shellcheck --severity=warning install.sh bootstrap.sh
+      - name: Isolated installer scenarios
+        run: sudo python3 tests/test_installer.py
+      - name: Build release artifacts
+        run: python3 tools/build_release.py

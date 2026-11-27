@@ -1,0 +1,33 @@
+name: Publish release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tag and source version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^VERSION=//p' install.sh)
+          test "$RELEASE_TAG" = "v$version"
+      - name: Install test dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y busybox-static shellcheck
+      - name: Verify installer
+        run: |
+          shellcheck --severity=warning install.sh bootstrap.sh
+          sudo python3 tests/test_installer.py
+      - name: Build assets
+        run: python3 tools/build_release.py
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          printf 'Install on an OpenWrt router as root:\n\n```sh\nwget -O /tmp/asagan-bootstrap.sh https://raw.githubusercontent.com/%s/%s/bootstrap.sh && ASAGAN_REPO=%s sh /tmp/asagan-bootstrap.sh --name router-03\n```\n\nRequires firewall4. Confirm the printed registration URL in your Headscale admin panel.\n' "$REPOSITORY" "$RELEASE_TAG" "$REPOSITORY" > /tmp/release-notes.md
+          gh release create "$RELEASE_TAG" dist/* --title "Asagan Connect $RELEASE_TAG" --notes-file /tmp/release-notes.md
